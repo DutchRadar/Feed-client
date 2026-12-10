@@ -7,6 +7,14 @@ else
     source /etc/default/dutchradar
 fi
 
+if [[ -z "$TARGET" ]]; then
+    echo "ERROR: TARGET is empty, there is no destination to feed to." >&2
+    echo "/etc/default/dutchradar is missing or could not be read correctly." >&2
+    echo "Expected line: TARGET=\"--net-connector feed.dutchradar.nl,5001,beast_out\"" >&2
+    echo "Repair it by running: sudo bash /usr/local/share/dutchradar/git/update.sh" >&2
+    exit 1
+fi
+
 if ! [[ -d /run/dutchradar-feed/ ]]; then
     mkdir -p /run/dutchradar-feed
 fi
@@ -30,7 +38,6 @@ UAT_SOURCE="--net-connector $UAT_IP,$UAT_PORT,uat_in,silent_fail"
 
 exec /usr/local/share/dutchradar/feed-dutchradar --net --net-only --quiet \
     --write-json /run/dutchradar-feed \
-    --net-beast-reduce-interval $REDUCE_INTERVAL \
     $TARGET $NET_OPTIONS \
     --lat "$LATITUDE" --lon "$LONGITUDE" \
     --uuid-file /usr/local/share/dutchradar/dutchradar-uuid \

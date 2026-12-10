@@ -19,12 +19,12 @@ EnvironmentFile=/etc/default/dutchradar
 ExecStart=/usr/local/share/dutchradar/venv/bin/mlat-client \
     --input-type $INPUT_TYPE --no-udp \
     --input-connect $INPUT \
-    --server feed.adsb.lol:SERVERPORT \
+    --server mlat.dutchradar.nl:SERVERPORT \
     --user $USER \
     --lat $LATITUDE \
     --lon $LONGITUDE \
     --alt $ALTITUDE \
-    $UUID_FILE \
+    --uuid-file /usr/local/share/dutchradar/dutchradar-uuid \
     $PRIVACY \
     $RESULTS
 Type=simple

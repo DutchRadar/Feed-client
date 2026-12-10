@@ -23,4 +23,4 @@ mv -f /tmp/dutchradar-uuid "$IPATH/dutchradar-uuid"
 set +x
 
 echo -----
-echo "adsb.lol feed scripts have been uninstalled!"
+echo "DutchRadar.nl feed scripts have been uninstalled!"

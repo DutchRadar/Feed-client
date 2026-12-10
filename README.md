@@ -10,7 +10,7 @@
 ## 2: Install the dutchradar feed client
 
 ```
-curl -L -o /tmp/dutchradarfeed.sh https://raw.githubusercontent.com/DutchRadar/Feed-client/master/install.sh
+curl -L -o /tmp/dutchradarfeed.sh https://raw.githubusercontent.com/DutchRadar/Feed-client/main/install.sh
 sudo bash /tmp/dutchradarfeed.sh
 ```
 
@@ -21,29 +21,38 @@ This only work if Mlat connection is active.
 
 Want to make sure? You can get into looking at your connections..
 
-The feed IP for dutchradar.nl is currently 5.255.77.82
+The feed and MLAT IP for dutchradar.nl is currently 5.255.77.82
 
 ```
 $ host feed.dutchradar.nl
 feed.dutchradar.nl has address 5.255.77.82
+$ host mlat.dutchradar.nl
+mlat.dutchradar.nl has address 5.255.77.82
 ```
+
+The feed client uses three connections:
+
+- 5001: Beast data from `dutchradar-feed`
+- 1090: MLAT client connection from `dutchradar-mlat`
+- 5002: MLAT results sent back from `dutchradar-mlat`
 
 Expected Output:
 ```
-$ netstat -t -n | grep -E '30004|31090'
-tcp        0    182 localhost:43530     5.255.77.82:31090      ESTABLISHED
-tcp        0    410 localhost:47332     5.255.77.82:30004      ESTABLISHED
+$ netstat -t -n | grep -E ':(5001|5002|1090) '
+tcp        0    410 192.168.1.10:47332     5.255.77.82:5001       ESTABLISHED
+tcp        0    182 192.168.1.10:43530     5.255.77.82:1090       ESTABLISHED
+tcp        0      0 192.168.1.10:43544     5.255.77.82:5002       ESTABLISHED
 ```
 
 ### Update the feed client without reconfiguring
 
 ```
-curl -L -o /tmp/Dutchradarupdate.sh https://raw.githubusercontent.com/DutchRadar/Feed-client/master/update.sh
+curl -L -o /tmp/Dutchradarupdate.sh https://raw.githubusercontent.com/DutchRadar/Feed-client/main/update.sh
 sudo bash /tmp/Dutchradarupdate.sh
 ```
 
 
-### If you encounter issues, please do a reboot and then supply these logs on the forum (last 20 lines for each is sufficient):
+### If you encounter issues, please do a reboot and then send these logs to info@dutchradar.nl or via [Telegram](https://t.me/DutchRadar) (last 20 lines for each is sufficient):
 
 ```
 sudo journalctl -u dutchradar-feed --no-pager
@@ -64,22 +73,24 @@ If the client is up to date it should not take as long as the original installat
 otherwise this will also update the client which will take a moment.
 
 ```
-curl -L -o /tmp/Dutchradarfeed.sh https://raw.githubusercontent.com/DutchRadar/Feed-client/master/install.sh
+curl -L -o /tmp/Dutchradarfeed.sh https://raw.githubusercontent.com/DutchRadar/Feed-client/main/install.sh
 sudo bash /tmp/Dutchradarfeed.sh
 ```
 
 ### Disable / Enable dutchradar.nl MLAT-results in your main decoder interface (readsb / dump1090-fa)
 
+This only changes the local results (127.0.0.1:30104); the results connection to DutchRadar (port 5002) stays active.
+
 - Disable:
 
 ```
-sudo sed --follow-symlinks -i -e 's/RESULTS=.*/RESULTS=""/' /etc/default/dutchradar
+sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS="--results beast,connect,feed.dutchradar.nl:5002"/' /etc/default/dutchradar
 sudo systemctl restart dutchradar-mlat
 ```
 - Enable:
 
 ```
-sudo sed --follow-symlinks -i -e 's/RESULTS=.*/RESULTS="--results beast,connect,127.0.0.1:30104"/' /etc/default/dutchradar
+sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS="--results beast,connect,127.0.0.1:30104 --results beast,connect,feed.dutchradar.nl:5002"/' /etc/default/dutchradar
 sudo systemctl restart dutchradar-mlat
 ```
 

@@ -55,7 +55,7 @@ function aptInstall() {
         if ! apt install -y --no-install-recommends --no-install-suggests "$@"; then
             apt clean -y || true
             apt --fix-broken install -y || true
-            apt install --no-install-recommends --no-install-suggests -y $packages
+            apt install --no-install-recommends --no-install-suggests -y "$@"
         fi
     fi
 }
@@ -85,7 +85,9 @@ function revision() {
 function getGIT() {
     # getGIT $REPO $BRANCH $TARGET (directory)
     if [[ -z "$1" ]] || [[ -z "$2" ]] || [[ -z "$3" ]]; then echo "getGIT wrong usage, check your script or tell the author!" 1>&2; return 1; fi
-    REPO="$1"; BRANCH="$2"; TARGET="$3"; pushd .; tmp=/tmp/getGIT-tmp.$RANDOM.$RANDOM
+    # local: a global TARGET here would hide a missing TARGET in /etc/default/dutchradar
+    local REPO="$1" BRANCH="$2" TARGET="$3" tmp=/tmp/getGIT-tmp.$RANDOM.$RANDOM
+    pushd .
     if cd "$TARGET" &>/dev/null && [[ $(git remote get-url origin) == "$REPO" ]] && git fetch --depth 1 origin "$BRANCH" && git reset --hard FETCH_HEAD; then popd && return 0; fi
     popd; if ! cd /tmp || ! rm -rf "$TARGET"; then return 1; fi
     if git clone --depth 1 --single-branch --branch "$2" "$1" "$3"; then return 0; fi
@@ -96,7 +98,7 @@ function getGIT() {
 }
 
 REPO="https://github.com/DutchRadar/Feed-client.git"
-BRANCH="master"
+BRANCH="main"
 
 IPATH=/usr/local/share/dutchradar
 GIT="$IPATH/git"
@@ -114,13 +116,6 @@ else
 fi
 cd "$GIT"
 
-if diff "$GIT/update.sh" "$IPATH/update.sh" &>/dev/null; then
-    rm -f "$IPATH/update.sh"
-    cp "$GIT/update.sh" "$IPATH/update.sh"
-    bash "$IPATH/update.sh"
-    exit $?
-fi
-
 # Herstel /etc/default/dutchradar VOORDAT het bestand wordt ingelezen.
 # Oudere versies van dit script kapten de TARGET-regel af tot
 #   TARGET="--net-connector feed.dutchradar.nl,5001
@@ -133,6 +128,9 @@ if [[ -f /etc/default/dutchradar ]] && [[ ! -f /boot/dutchradar-config.txt ]]; t
         sed -i -e 's|^TARGET=.*|TARGET="--net-connector feed.dutchradar.nl,5001,beast_out"|' /etc/default/dutchradar
         echo "TARGET-regel in /etc/default/dutchradar hersteld (backup: /etc/default/dutchradar.bak-target)"
     fi
+    # alleen host en poort aanpassen; het type (beast_out) en de afsluitende " blijven staan.
+    # Staat hier (voor het inlezen en herstarten) zodat een gewijzigde poort direct actief wordt.
+    sed -i -e 's|feed\.dutchradar\.nl,[0-9]\{1,5\}|feed.dutchradar.nl,5001|' /etc/default/dutchradar || true
     # Mode A/C doorgeven aan DutchRadar (de decoder moet daarvoor zelf ook --modeac hebben)
     if grep -qs -e '^NET_OPTIONS=".*"$' /etc/default/dutchradar \
         && ! grep -qs -e '^NET_OPTIONS=.*--modeac' /etc/default/dutchradar; then
@@ -187,14 +185,6 @@ sleep 0.25
 progress=4
 echo "Checking and installing prerequesites ..."
 
-# Check that the prerequisite packages needed to build and install mlat-client are installed.
-
-# only install chrony if chrony and ntp aren't running
-if ! systemctl status chrony &>/dev/null && ! systemctl status ntp &>/dev/null; then
-    required_packages="chrony "
-fi
-
-
 echo
 bash "$IPATH/git/create-uuid.sh"
 
@@ -224,37 +214,39 @@ else
     MLAT_GIT="$IPATH/mlat-client-git"
 
     # getGIT $REPO $BRANCH $TARGET-DIR
-    getGIT $MLAT_REPO $MLAT_BRANCH $MLAT_GIT &> $LOGFILE
+    getGIT "$MLAT_REPO" "$MLAT_BRANCH" "$MLAT_GIT" &>> $LOGFILE
 
-    cd $MLAT_GIT
+    cd "$MLAT_GIT"
 
     echo 34
 
     rm "$VENV-backup" -rf
     mv "$VENV" "$VENV-backup" -f &>/dev/null || true
-    if /usr/bin/python3 -m venv $VENV >> $LOGFILE \
+    # the { a || b; } groups keep a failed step from being masked by a later ||
+    if /usr/bin/python3 -m venv "$VENV" >> $LOGFILE \
         && echo 36 \
-        && source $VENV/bin/activate >> $LOGFILE \
+        && source "$VENV/bin/activate" >> $LOGFILE \
         && echo 37 \
-        && python3 -c "import setuptools" || python3 -m pip install setuptools >> $LOGFILE \
+        && { python3 -c "import setuptools" &>/dev/null || python3 -m pip install setuptools >> $LOGFILE; } \
         && echo 38 \
-        && python3 -c "import asyncore" || python3 -m pip install pyasyncore >> $LOGFILE \
+        && { python3 -c "import asyncore" &>/dev/null || python3 -m pip install pyasyncore >> $LOGFILE; } \
         && echo 39 \
         && python3 setup.py build >> $LOGFILE \
         && echo 40 \
         && python3 setup.py install >> $LOGFILE \
         && echo 46 \
-        && revision > $IPATH/mlat_version || rm -f $IPATH/mlat_version \
-        && echo 48 \
     ; then
+        revision > $IPATH/mlat_version || rm -f $IPATH/mlat_version
+        echo 48
         rm "$VENV-backup" -rf
     else
+        rm -f $IPATH/mlat_version
         rm "$VENV" -rf
         mv "$VENV-backup" "$VENV" &>/dev/null || true
         echo "--------------------"
         echo "Installing mlat-client failed, if there was an old version it has been restored."
         echo "Will continue installation to try and get at least the feed client working."
-        echo "Please repot this error to the dutchradar forums or discord."
+        echo "Please report this error to info@dutchradar.nl or via Telegram: https://t.me/DutchRadar"
         echo "--------------------"
     fi
 fi
@@ -312,7 +304,7 @@ else
     echo 72
 
     # getGIT $REPO $BRANCH $TARGET-DIR
-    getGIT "$READSB_REPO" "$READSB_BRANCH" "$READSB_GIT" &> $LOGFILE
+    getGIT "$READSB_REPO" "$READSB_BRANCH" "$READSB_GIT" &>> $LOGFILE
 
     cd "$READSB_GIT"
 
@@ -355,8 +347,8 @@ systemctl is-active dutchradar-feed &>/dev/null || {
     echo "---------------------------------"
     journalctl -u dutchradar-feed | tail -n10
     echo "---------------------------------"
-    echo "dutchradar-feed service couldn't be started, please report this error to the dutchradar forum or discord."
-    echo "Try an copy as much of the output above and include it in your report, thank you!"
+    echo "dutchradar-feed service couldn't be started, please report this error to info@dutchradar.nl or via Telegram: https://t.me/DutchRadar"
+    echo "Try and copy as much of the output above and include it in your report, thank you!"
     echo "---------------------------------"
     exit 1
 }
@@ -367,15 +359,17 @@ echo 96
     echo "---------------------------------"
     journalctl -u dutchradar-mlat | tail -n10
     echo "---------------------------------"
-    echo "dutchradar-mlat service couldn't be started, please report this error to the dutchradar.nl discord."
-    echo "Try an copy as much of the output above and include it in your report, thank you!"
+    echo "dutchradar-mlat service couldn't be started, please report this error to info@dutchradar.nl or via Telegram: https://t.me/DutchRadar"
+    echo "Try and copy as much of the output above and include it in your report, thank you!"
     echo "---------------------------------"
     exit 1
 }
 
 # Remove old method of starting the feed scripts if present from rc.local
 # Kill the old dutchradar.nl scripts in case they are still running from a previous install including spawned programs
-for name in dutchradar-netcat_maint.sh dutchradar-socat_maint.sh dutchradar-mlat_maint.sh; do
+# dutchradar-netcat_maint.sh is deliberately NOT in this list: that name is in use for a
+# station's own socat feed, which must not be removed or killed.
+for name in dutchradar-socat_maint.sh dutchradar-mlat_maint.sh; do
     if grep -qs -e "$name" /etc/rc.local; then
         sed -i -e "/$name/d" /etc/rc.local || true
     fi
@@ -390,12 +384,6 @@ if grep -qs 'SERVER_HOSTPORT.*feed.dutchradar.nl' /etc/default/mlat-client &>/de
     systemctl disable --now mlat-client >> $LOGFILE 2>&1 || true
 fi
 
-if [[ -f /etc/default/dutchradar ]]; then
-    # alleen host en poort aanpassen; het type (beast_out) en de afsluitende " blijven staan
-    sed -i -e 's|feed\.dutchradar\.nl,[0-9]\{1,5\}|feed.dutchradar.nl,5001|' /etc/default/dutchradar || true
-fi
-
-
 echo 100
 echo "---------------------"
 echo "---------------------"
@@ -406,14 +394,10 @@ ENDTEXT="
 Thanks for choosing to share your data with DutchRadar.nl!
 
 Your feed should be active within 5 minutes, you can confirm by running the following command and looking for the IP address 5.255.77.82
-netstat -t -n | grep -E '30004|1090'
+netstat -t -n | grep -E ':(5001|5002|1090) '
 
 Question? Issues?
 Info@dutchradar.nl or Telegram: https://t.me/DutchRadar
-We don't use discord
-
-Webinterface to show the data transmitted? Run this command:
-sudo bash /usr/local/share/dutchradar/git/install-or-update-interface.sh
 "
 
 INPUT_IP=$(echo $INPUT | cut -d: -f1)

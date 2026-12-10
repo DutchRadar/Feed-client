@@ -30,6 +30,7 @@
 set -e
 
 IPATH=/usr/local/share/dutchradar
+BACKTITLETEXT="DutchRadar.nl SETUP SCRIPT"
 
 ## we need to install stuff that require root, check for that
 if [ "$(id -u)" != "0" ]; then
@@ -39,7 +40,7 @@ if [ "$(id -u)" != "0" ]; then
     exit 1
 fi
 
-## REFUSE INSTALLATION ON ADSBX IMAGE
+## REFUSE INSTALLATION ON THE DUTCHRADAR IMAGE
 
 if [ -f /boot/dutchradar-config.txt ]; then
     echo --------

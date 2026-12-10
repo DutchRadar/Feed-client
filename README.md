@@ -94,6 +94,19 @@ sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS="--results beast,connect
 sudo systemctl restart dutchradar-mlat
 ```
 
+### Mode A/C (squawk / altitude) in your decoder
+
+The feed client forwards Mode A/C, but only if your decoder (readsb or dump1090-fa) decodes it.
+During installation you are asked whether `--modeac` should be enabled in your decoder.
+To do this later, run:
+
+```
+sudo bash /usr/local/share/dutchradar/enable-modeac-decoder.sh
+```
+
+The script makes a backup of `/etc/default/readsb` or `/etc/default/dump1090-fa`, adds `--modeac`
+once and restarts the decoder. Other feeders reading port 30005 will then receive Mode A/C as well.
+
 ### Restart
 
 ```

@@ -141,3 +141,13 @@ TARGET="--net-connector feed.dutchradar.nl,5001,beast_out"
 NET_OPTIONS="--net-heartbeat 60 --net-ro-size 1280 --net-ro-interval=0.05 --net-ro-interval-beast-reduce=0.12 --net-ro-port 0 --net-sbs-port 0 --net-bi-port 31421 --net-bo-port 0 --net-ri-port 0 --write-json-every 1 --modeac"
 JSON_OPTIONS="--max-range 450 --json-location-accuracy 2 --range-outline-hours 24"
 EOF
+
+## MODE A/C IN THE DECODER
+# The feed client forwards Mode A/C (--modeac above), but only if the local decoder
+# (readsb / dump1090-fa) decodes it as well. Changing the decoder is optional, so ask.
+if [[ "$INPUT_TYPE" == "dump1090" ]]; then
+    if whiptail --backtitle "$BACKTITLETEXT" --title "Mode A/C" --yesno "DutchRadar.nl would like to receive Mode A/C (squawk / altitude) data as well.\n\nFor this, Mode A/C decoding (--modeac) has to be enabled in your decoder (readsb or dump1090-fa). This script can do that for you: a backup of the decoder configuration is made and the decoder is restarted.\n\nNote: other feeders reading port 30005 will then receive Mode A/C as well.\n\nEnable Mode A/C in your decoder?" 18 78; then
+        MODEAC_RESULT="$(bash "$IPATH/git/scripts/enable-modeac-decoder.sh" 2>&1)" || true
+        whiptail --backtitle "$BACKTITLETEXT" --title "Mode A/C" --msgbox "$MODEAC_RESULT\n\nYou can run this again later with:\nsudo bash $IPATH/enable-modeac-decoder.sh" 20 78 || true
+    fi
+fi

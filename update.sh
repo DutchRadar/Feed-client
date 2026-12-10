@@ -121,6 +121,25 @@ if diff "$GIT/update.sh" "$IPATH/update.sh" &>/dev/null; then
     exit $?
 fi
 
+# Herstel /etc/default/dutchradar VOORDAT het bestand wordt ingelezen.
+# Oudere versies van dit script kapten de TARGET-regel af tot
+#   TARGET="--net-connector feed.dutchradar.nl,5001
+# (zonder type en zonder afsluitende "). Daardoor faalde het inlezen van het
+# bestand en stuurde dutchradar-feed geen data meer, alleen MLAT werkte nog.
+if [[ -f /etc/default/dutchradar ]] && [[ ! -f /boot/dutchradar-config.txt ]]; then
+    if grep -qs -e '^TARGET=' /etc/default/dutchradar \
+        && ! grep -qs -e '^TARGET="--net-connector [^"]*,[a-z_]*"$' /etc/default/dutchradar; then
+        cp /etc/default/dutchradar /etc/default/dutchradar.bak-target
+        sed -i -e 's|^TARGET=.*|TARGET="--net-connector feed.dutchradar.nl,5001,beast_out"|' /etc/default/dutchradar
+        echo "TARGET-regel in /etc/default/dutchradar hersteld (backup: /etc/default/dutchradar.bak-target)"
+    fi
+    # Mode A/C doorgeven aan DutchRadar (de decoder moet daarvoor zelf ook --modeac hebben)
+    if grep -qs -e '^NET_OPTIONS=".*"$' /etc/default/dutchradar \
+        && ! grep -qs -e '^NET_OPTIONS=.*--modeac' /etc/default/dutchradar; then
+        sed -i -e 's|^\(NET_OPTIONS=".*\)"$|\1 --modeac"|' /etc/default/dutchradar
+    fi
+fi
+
 if [ -f /boot/dutchradar-config.txt ]; then
     source /boot/dutchradar-config.txt
     source /boot/dutchradar-env
@@ -372,9 +391,8 @@ if grep -qs 'SERVER_HOSTPORT.*feed.dutchradar.nl' /etc/default/mlat-client &>/de
 fi
 
 if [[ -f /etc/default/dutchradar ]]; then
-    sed -i -e 's|feed.dutchradar.nl,[0-9]\{1,5\}.*|feed.dutchradar.nl,5001|' /etc/default/dutchradar || true
-
-
+    # alleen host en poort aanpassen; het type (beast_out) en de afsluitende " blijven staan
+    sed -i -e 's|feed\.dutchradar\.nl,[0-9]\{1,5\}|feed.dutchradar.nl,5001|' /etc/default/dutchradar || true
 fi
 
 

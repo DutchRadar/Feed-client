@@ -94,9 +94,19 @@ sudo systemctl restart dutchradar-mlat
 
 ### Mode A/C (squawk / altitude) in your decoder
 
+Mode A/C are the older, simpler transponder replies:
+
+- Mode A: the 4-digit squawk code (for example 7000)
+- Mode C: the altitude of the aircraft
+
+They contain no aircraft identification (ICAO address) and no position, but they are also sent by
+aircraft without ADS-B or Mode S, such as older light aircraft. This gives DutchRadar a more
+complete picture of the air traffic. Enabling it uses a little more CPU and network data; your
+ADS-B data itself is not changed.
+
 The feed client forwards Mode A/C, but only if your decoder (readsb or dump1090-fa) decodes it.
 During installation you are asked whether `--modeac` should be enabled in your decoder.
-To do this later, run:
+An update does not ask this; on an existing installation, or to do it later, run:
 
 ```
 sudo bash /usr/local/share/dutchradar/enable-modeac-decoder.sh

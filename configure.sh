@@ -146,7 +146,22 @@ EOF
 # The feed client forwards Mode A/C (--modeac above), but only if the local decoder
 # (readsb / dump1090-fa) decodes it as well. Changing the decoder is optional, so ask.
 if [[ "$INPUT_TYPE" == "dump1090" ]]; then
-    if whiptail --backtitle "$BACKTITLETEXT" --title "Mode A/C" --yesno "DutchRadar.nl would like to receive Mode A/C (squawk / altitude) data as well.\n\nFor this, Mode A/C decoding (--modeac) has to be enabled in your decoder (readsb or dump1090-fa). This script can do that for you: a backup of the decoder configuration is made and the decoder is restarted.\n\nNote: other feeders reading port 30005 will then receive Mode A/C as well.\n\nEnable Mode A/C in your decoder?" 18 78; then
+    MODEAC_TEXT="DutchRadar.nl would like to receive Mode A/C data as well.\n\n\
+What is Mode A/C? These are the older, simpler transponder replies:\n\
+ - Mode A: the 4-digit squawk code (for example 7000)\n\
+ - Mode C: the altitude of the aircraft\n\
+They contain no aircraft identification (ICAO address) and no position,\n\
+but they are also sent by aircraft without ADS-B or Mode S, such as older\n\
+light aircraft. This gives DutchRadar a more complete picture of the air\n\
+traffic.\n\n\
+For this, Mode A/C decoding (--modeac) has to be enabled in your decoder\n\
+(readsb or dump1090-fa). This script can do that for you: it makes a\n\
+backup of the decoder configuration and restarts the decoder.\n\n\
+Good to know: it uses a little more CPU and network data, and other\n\
+feeders reading port 30005 will receive Mode A/C as well.\n\
+Your ADS-B data itself is not changed.\n\n\
+Enable Mode A/C in your decoder?"
+    if whiptail --backtitle "$BACKTITLETEXT" --title "Mode A/C" --scrolltext --yesno "$MODEAC_TEXT" 24 78; then
         MODEAC_RESULT="$(bash "$IPATH/git/scripts/enable-modeac-decoder.sh" 2>&1)" || true
         whiptail --backtitle "$BACKTITLETEXT" --title "Mode A/C" --msgbox "$MODEAC_RESULT\n\nYou can run this again later with:\nsudo bash $IPATH/enable-modeac-decoder.sh" 20 78 || true
     fi

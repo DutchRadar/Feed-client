@@ -136,6 +136,13 @@ if [[ -f /etc/default/dutchradar ]] && [[ ! -f /boot/dutchradar-config.txt ]]; t
         && ! grep -qs -e '^NET_OPTIONS=.*--modeac' /etc/default/dutchradar; then
         sed -i -e 's|^\(NET_OPTIONS=".*\)"$|\1 --modeac"|' /etc/default/dutchradar
     fi
+    # MLAT-resultaten niet meer naar feed.dutchradar.nl:5002 sturen: de MLAT-server
+    # levert ze zelf al aan DutchRadar. Alleen die ene --results wordt verwijderd.
+    if grep -qs -E -e '^RESULTS[0-9]*=.*--results[[:space:]]+beast,connect,feed\.dutchradar\.nl:5002' /etc/default/dutchradar; then
+        cp /etc/default/dutchradar /etc/default/dutchradar.bak-results
+        sed -i -E -e '/^RESULTS[0-9]*=/{s/[[:space:]]*--results[[:space:]]+beast,connect,feed\.dutchradar\.nl:5002//g; s/^(RESULTS[0-9]*=")[[:space:]]+/\1/}' /etc/default/dutchradar
+        echo "MLAT-resultaten naar poort 5002 verwijderd uit /etc/default/dutchradar (backup: /etc/default/dutchradar.bak-results)"
+    fi
 fi
 
 if [ -f /boot/dutchradar-config.txt ]; then
@@ -394,7 +401,7 @@ ENDTEXT="
 Thanks for choosing to share your data with DutchRadar.nl!
 
 Your feed should be active within 5 minutes, you can confirm by running the following command and looking for the IP address 5.255.77.82
-netstat -t -n | grep -E ':(5001|5002|1090) '
+netstat -t -n | grep -E ':(5001|1090) '
 
 Question? Issues?
 Info@dutchradar.nl or Telegram: https://t.me/DutchRadar

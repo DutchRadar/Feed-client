@@ -30,18 +30,16 @@ $ host mlat.dutchradar.nl
 mlat.dutchradar.nl has address 5.255.77.82
 ```
 
-The feed client uses three connections:
+The feed client uses two connections:
 
-- 5001: Beast data from `dutchradar-feed`
-- 1090: MLAT client connection from `dutchradar-mlat`
-- 5002: MLAT results sent back from `dutchradar-mlat`
+- 5001: ADS-B (Beast) data from `dutchradar-feed`
+- 1090: MLAT client connection from `dutchradar-mlat` (the MLAT server delivers the MLAT results to DutchRadar itself)
 
 Expected Output:
 ```
-$ netstat -t -n | grep -E ':(5001|5002|1090) '
+$ netstat -t -n | grep -E ':(5001|1090) '
 tcp        0    410 192.168.1.10:47332     5.255.77.82:5001       ESTABLISHED
 tcp        0    182 192.168.1.10:43530     5.255.77.82:1090       ESTABLISHED
-tcp        0      0 192.168.1.10:43544     5.255.77.82:5002       ESTABLISHED
 ```
 
 ### Update the feed client without reconfiguring
@@ -79,18 +77,18 @@ sudo bash /tmp/Dutchradarfeed.sh
 
 ### Disable / Enable dutchradar.nl MLAT-results in your main decoder interface (readsb / dump1090-fa)
 
-This only changes the local results (127.0.0.1:30104); the results connection to DutchRadar (port 5002) stays active.
+This only changes what is shown in your own decoder; DutchRadar gets the MLAT results from its MLAT server either way.
 
 - Disable:
 
 ```
-sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS="--results beast,connect,feed.dutchradar.nl:5002"/' /etc/default/dutchradar
+sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS=""/' /etc/default/dutchradar
 sudo systemctl restart dutchradar-mlat
 ```
 - Enable:
 
 ```
-sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS="--results beast,connect,127.0.0.1:30104 --results beast,connect,feed.dutchradar.nl:5002"/' /etc/default/dutchradar
+sudo sed --follow-symlinks -i -e 's/^RESULTS=.*/RESULTS="--results beast,connect,127.0.0.1:30104"/' /etc/default/dutchradar
 sudo systemctl restart dutchradar-mlat
 ```
 
